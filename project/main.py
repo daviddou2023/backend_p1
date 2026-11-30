@@ -4,11 +4,15 @@ from fastapi.responses import JSONResponse
 from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
 
+
+# 导入模块时会执行@celery.task装饰器,把任务注册到celery实例。
 from worker import create_task
 
 
 app = FastAPI()
+# 把容器内的 static/目录挂载到 URL路径 /static
 app.mount("/static", StaticFiles(directory="static"), name="static")
+# 对应目录中的 home.html、_base.html
 templates = Jinja2Templates(directory="templates")
 
 
@@ -18,16 +22,17 @@ def home(request: Request):
     return templates.TemplateResponse("home.html", context={"request": request})
 
 
-@app.post("/tasks", status_code=201)
-def run_task(payload = Body(...)):
+@app.post("/tasks", status_code=201) # 201表示资源已创建
+def run_task(payload = Body(...)): # 从请求体解析 JSON
     task_type = payload["type"]
+    # 把任务消息写入 redis broker，立即返回 AsyncResult，不阻塞
     task = create_task.delay(int(task_type))
-    return JSONResponse({"task_id": task.id})
+    return JSONResponse({"task_id": task.id}) # ID是celery生成的UUID，作为客户端后续查询的凭证
 
 
 @app.get("/tasks/{task_id}")
 def get_status(task_id):
-    task_result = AsyncResult(task_id)
+    task_result = create_task.AsyncResult(task_id)
     result = {
         "task_id": task_id,
         "task_status": task_result.status,
