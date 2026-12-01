@@ -19,7 +19,10 @@ templates = Jinja2Templates(directory="templates")
 
 @app.get("/")
 def home(request: Request):
-    return templates.TemplateResponse("home.html", context={"request": request})
+    return templates.TemplateResponse(
+    request=request,
+    name="home.html",
+)
 
 
 @app.post("/tasks", status_code=201) # 201表示资源已创建
